@@ -25,6 +25,7 @@ namespace {
     ID3D11DeviceContext* gDeviceContext = nullptr;
     IDXGISwapChain* gSwapChain = nullptr;
     UINT gBufferCount = 2;
+    D3D_DRIVER_TYPE gDriverType = D3D_DRIVER_TYPE_HARDWARE;
 
     ID3D11Texture2D* gRenderTarget = nullptr;
     ID3D11RenderTargetView* gRenderTargetView = nullptr;
@@ -136,7 +137,7 @@ namespace {
         };
         D3D_FEATURE_LEVEL obtainedLevel{};
         const HRESULT result = D3D11CreateDeviceAndSwapChain(
-            nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
+            nullptr, gDriverType, nullptr, flags,
             featureLevels, 2, D3D11_SDK_VERSION, &description, &gSwapChain,
             &gDevice, &obtainedLevel, &gDeviceContext);
         if (SUCCEEDED(result)) gBufferCount = bufferCount;
@@ -184,6 +185,16 @@ bool D3D11Context::create(const D3D11ContextConfig& config) {
         release(gDeviceContext);
         release(gDevice);
         flags &= ~static_cast<UINT>(D3D11_CREATE_DEVICE_DEBUG);
+        result = createDeviceWithFallback(width, height, flags);
+    }
+#endif
+#ifdef BREACHPOINT_DIAGNOSTICS
+    if (FAILED(result)) {
+        release(gSwapChain);
+        release(gDeviceContext);
+        release(gDevice);
+        gDriverType = D3D_DRIVER_TYPE_WARP;
+        std::fprintf(stderr, "D3D11 hardware failed; trying software WARP fallback.\n");
         result = createDeviceWithFallback(width, height, flags);
     }
 #endif
