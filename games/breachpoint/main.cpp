@@ -12,6 +12,8 @@
 #include <fstream>
 #include <random>
 #include <queue>
+#include <cstdio>
+#include <cstdlib>
 using namespace doriax;
 namespace {
 constexpr float PI=3.14159265f;
@@ -107,6 +109,7 @@ void update(){
 }
 }
 DORIAX_INIT void init(){
+ std::puts("Breachpoint: game init");
  Engine::setUseDegrees(true);Engine::setCanvasSize(1280,720);Engine::setScalingMode(Scaling::FITWIDTH);
  world.setBackgroundColor(.43f,.59f,.71f);world.setGlobalIllumination(.65f);world.setGTAOEnabled(false);world.setSSREnabled(false);
  sun.setType(LightType::DIRECTIONAL);sun.setDirection(-.55f,-.85f,.35f);sun.setColor(1,.91f,.76f);sun.setIntensity(2.0f);sun.setShadows(true);sun.setShadowMapSize(1024);sun.setNumCascades(2);
@@ -114,9 +117,10 @@ DORIAX_INIT void init(){
  Engine::setScene(&world);Engine::addSceneLayer(&hud);
  auto label=[](Text&t,int size,float x,float y){t.setFontSize(size);t.setColor(.95f,.97f,1);t.setPosition(x,y);};
  label(top,22,22,20);label(bottom,25,22,650);label(hint,17,22,685);label(feed,18,22,55);label(cross,26,632,343);cross.setText("+");
- buildMap();for(int i=1;i<10;i++){f[i].team=i>=5;body(f[i]);}buildGun();resetRound();labels();
- Engine::onViewLoaded.add("capture",[]{Engine::setMouseMode(MouseMode::CAPTURED);});
- Engine::onMouseMove.add("look",[](float x,float y,int){if(!paused&&Engine::getMouseMode()==MouseMode::CAPTURED){yaw+=x*.0022f;pitch=clampf(pitch-y*.0022f,-1.25f,1.25f);}});
+ std::puts("Breachpoint: map init");buildMap();std::puts("Breachpoint: bot init");for(int i=1;i<10;i++){f[i].team=i>=5;body(f[i]);}buildGun();resetRound();labels();std::puts("Breachpoint: scene ready");
+ Engine::onViewLoaded.add("capture",[]{std::puts("Breachpoint: graphics ready");if(!std::getenv("BREACHPOINT_SMOKE"))Engine::setMouseMode(MouseMode::CAPTURED);});
+ Engine::onMouseMove.add("look",[](float x,float y,int){static float px=x,py=y;float dx=x-px,dy=y-py;px=x;py=y;if(!paused&&Engine::getMouseMode()==MouseMode::CAPTURED){yaw+=clampf(dx,-100.f,100.f)*.0022f;pitch=clampf(pitch-clampf(dy,-100.f,100.f)*.0022f,-1.25f,1.25f);}});
  Engine::onKeyDown.add("keys",[](int key,bool repeat,int){if(repeat)return;if(key==D_KEY_ESCAPE){paused=!paused;Engine::setMouseMode(paused?MouseMode::NORMAL:MouseMode::CAPTURED);labels();}if(key==D_KEY_1)buy(0);if(key==D_KEY_2)buy(1);if(key==D_KEY_3)buy(2);if(key==D_KEY_4&&phase==0&&f[0].money>=650&&!f[0].armor){f[0].money-=650;f[0].armor=100;}});
  Engine::onUpdate.add("game",update);
+ Engine::onDraw.add("startup-check",[]{static int frames=0;if(++frames==30){std::puts("Breachpoint: 30 frames reached");std::fflush(stdout);}});
 }
