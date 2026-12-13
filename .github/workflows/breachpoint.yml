@@ -1,0 +1,43 @@
+name: Breachpoint Windows
+on:
+  push:
+    paths:
+      - 'games/breachpoint/**'
+      - '.github/workflows/breachpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare assets
+        shell: pwsh
+        run: |
+          if (Test-Path engine/project/assets) { Copy-Item engine/project/assets games/breachpoint/ -Recurse -Force }
+          python games/breachpoint/fetch_assets.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configure standalone native game
+        shell: pwsh
+        run: |
+          cmake -S engine -B build-breach -A x64 -DAPP_NAME=Breachpoint "-DPROJECT_ROOT=${{ github.workspace }}/games/breachpoint" -DGRAPHIC_BACKEND=d3d11 -DDORIAX_WINDOW_WIDTH=1280 -DDORIAX_WINDOW_HEIGHT=720 -DDORIAX_WINDOW_TITLE=Breachpoint -DDORIAX_VSYNC_ENABLED=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile Release
+        run: cmake --build build-breach --config Release --target Breachpoint --parallel 4
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item build-breach/Release/Breachpoint.exe package/
+          Copy-Item build-breach/Release/assets package/ -Recurse
+          Get-ChildItem build-breach/Release -Filter *.dll | Copy-Item -Destination package/
+          Copy-Item LICENSE package/DORIAX-LICENSE.txt
+          Copy-Item games/breachpoint/README.md package/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Breachpoint-Windows-x64
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
